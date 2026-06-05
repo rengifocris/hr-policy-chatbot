@@ -5,6 +5,7 @@ from app.policy_loader import PolicyDocument
 
 
 AnswerStatus = Literal["answered", "not_found", "off_topic"]
+UNKNOWN_ANSWER = "I do not know based on the HR policy documents available to me."
 
 
 @dataclass(frozen=True)
@@ -49,15 +50,16 @@ class PolicyAnswerService:
                 status=model_answer.status,
             )
 
+        if model_answer.status != "answered":
+            return self._unknown_answer()
+
         validated_sources = [
-            source for source in model_answer.sources if source in self._valid_source_names
+            source
+            for source in model_answer.sources
+            if source in self._valid_source_names
         ]
         if not validated_sources:
-            return PolicyAnswer(
-                answer="I do not know based on the HR policy documents available to me.",
-                sources=[],
-                status="not_found",
-            )
+            return self._unknown_answer()
 
         return PolicyAnswer(
             answer=model_answer.answer,
@@ -65,3 +67,9 @@ class PolicyAnswerService:
             status="answered",
         )
 
+    def _unknown_answer(self) -> PolicyAnswer:
+        return PolicyAnswer(
+            answer=UNKNOWN_ANSWER,
+            sources=[],
+            status="not_found",
+        )
