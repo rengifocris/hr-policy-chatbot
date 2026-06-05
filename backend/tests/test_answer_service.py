@@ -1,6 +1,12 @@
 from collections.abc import Sequence
+from typing import cast
 
-from app.answer_service import ModelAnswer, PolicyAnswerService
+from app.answer_service import (
+    UNKNOWN_ANSWER,
+    AnswerStatus,
+    ModelAnswer,
+    PolicyAnswerService,
+)
 from app.policy_loader import PolicyDocument
 
 
@@ -112,4 +118,21 @@ def test_answer_service_converts_answer_without_valid_sources_to_not_found() -> 
     response = service.answer("What is the company pension contribution?")
 
     assert response.status == "not_found"
+    assert response.sources == []
+
+
+def test_answer_service_fails_closed_for_invalid_model_status() -> None:
+    model = FakeModel(
+        ModelAnswer(
+            answer="This malformed answer should not be returned.",
+            sources=["annual-leave-policy.md"],
+            status=cast(AnswerStatus, "unsupported"),
+        )
+    )
+    service = PolicyAnswerService(model=model, documents=sample_documents())
+
+    response = service.answer("How many days of annual leave do I get?")
+
+    assert response.status == "not_found"
+    assert response.answer == UNKNOWN_ANSWER
     assert response.sources == []
